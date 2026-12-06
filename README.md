@@ -361,3 +361,17 @@ AirSane comes with a pre-configured access file that restricts access to local a
 you may temporarily rename the access file at `/etc/airsane/access.conf` (or `/usr/local/etc/airsane/access.conf` on 
 FreeBSD), and restart the daemon. If access is possible then, consider to add the remote machine's IP address
 to an "allow" clause in the access file, and enable it again.
+
+* **`airsaned` segfaults shortly after start** when a scanner uses Epson's proprietary
+Image Scan! / `iscan` driver (the `epkowa` backend) — e.g. Perfection V33/V370 — while
+`scanimage` works fine. `epkowa` `lt_dlclose()`s its interpreter plugin during
+`sane_get_devices`, but the plugin leaves a `pthread_key` destructor behind; when
+AirSane's enumeration thread exits, glibc runs that destructor from the now-unmapped
+library (`__nptl_deallocate_tsd`) and crashes. Keep the plugin resident with a systemd
+drop-in:
+```
+# /etc/systemd/system/airsaned.service.d/override.conf
+[Service]
+Environment=LD_PRELOAD=/usr/lib/iscan/libiscan-plugin-<model>.so
+```
+Use your model's plugin, e.g. `libiscan-plugin-perfection-v370.so`. See #141.
