@@ -118,6 +118,7 @@ Server::Server(int argc, char** argv)
   , mNetworkhotplug(true)
   , mRandompaths(false)
   , mCompatiblepath(false)
+  , mPersistentSaneInit(false)
   , mReloadDelay(1)
   , mJobtimeout(0)
   , mPurgeinterval(0)
@@ -127,7 +128,7 @@ Server::Server(int argc, char** argv)
   std::string port, interface, unixsocket, accesslog, hotplug, networkhotplug,
      announce, webinterface, resetoption, discloseversion, localonly, optionsfile,
      ignorelist, accessfile, randompaths, compatiblepath, debug, announcesecure,
-     reloaddelay, jobtimeout, purgeinterval, announcebaseurl;
+     reloaddelay, jobtimeout, purgeinterval, announcebaseurl, persistentsaneinit;
   struct
   {
     const std::string name, def, info;
@@ -149,6 +150,11 @@ Server::Server(int argc, char** argv)
     { "random-paths", "false", "prepend a random uuid to scanner paths", randompaths },
     { "compatible-path", "true", "use /eSCL as path for first scanner", compatiblepath },
     { "local-scanners-only", "false", "ignore SANE network scanners", localonly },
+    { "persistent-sane-init", "false",
+      "keep SANE initialized for the process lifetime rather than per reload"
+      " (avoids a file descriptor leak, see issue #154; do not enable with a"
+      " backend that needs sane_exit() between scans, see issue #149)",
+      persistentsaneinit },
     { "job-timeout", "120", "timeout for idle jobs (seconds)", jobtimeout },
     { "purge-interval", "5", "how often job lists are purged (seconds)", purgeinterval },
     { "options-file",
@@ -213,6 +219,7 @@ Server::Server(int argc, char** argv)
   mWebinterface = (webinterface == "true");
   mResetoption = (resetoption == "true");
   mRandompaths = (randompaths == "true");
+  mPersistentSaneInit = (persistentsaneinit == "true");
   mCompatiblepath = (compatiblepath == "true");
   mDiscloseversion = (discloseversion == "true");
   mLocalonly = (localonly == "true");
@@ -318,6 +325,18 @@ Server::run()
   if (mNetworkhotplug)
     pNetworkNotifier = std::make_shared<NetworkNotifier>(*this, mReloadDelay);
 
+  // Optionally hold a single SANE initialization for the lifetime of the
+  // server. sane_exit() does not release every file descriptor a backend's
+  // libusb context owns (sane-backends issue 788, still open), so running
+  // sane_init()/sane_exit() once per reload leaks two descriptors per
+  // USB-capable backend. Off by default, because a narrow scope is what
+  // issue #149 needs: some backends, canon_dr among them, carry state across
+  // a SANE session and produce corrupt scans unless sane_exit() runs between
+  // them.
+  std::shared_ptr<sanecpp::init> pPersistentSaneInit;
+  if (mPersistentSaneInit)
+    pPersistentSaneInit = std::make_shared<sanecpp::init>();
+
   bool ok = false, done = false;
   do {
     if (unixSocket().empty()) {
@@ -341,8 +360,11 @@ Server::run()
     if (mRandompaths)
       pathPrefix += Uuid::Random().toString() + "/";
 
-    { // limit saneinit scope to scanner initialization
-      sanecpp::init saneinit;
+    { // limit saneinit scope to scanner initialization, unless the server
+      // holds one for its whole lifetime (--persistent-sane-init).
+      std::shared_ptr<sanecpp::init> pScopedSaneInit;
+      if (!mPersistentSaneInit)
+        pScopedSaneInit = std::make_shared<sanecpp::init>();
 
       auto scanners = sanecpp::enumerate_devices(mLocalonly);
       int scannerCount = 0;
