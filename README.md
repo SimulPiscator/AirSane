@@ -375,3 +375,39 @@ drop-in:
 Environment=LD_PRELOAD=/usr/lib/iscan/libiscan-plugin-<model>.so
 ```
 Use your model's plugin, e.g. `libiscan-plugin-perfection-v370.so`. See #141.
+
+* **AirSane stops serving and the log reports "Too many open files."** The full
+message is
+```
+  server finished with error status -1, last error was 24: Too many open files
+```
+and the process may then segfault in `std::thread::join()` on its way out.
+AirSane is running out of file descriptors because each reload leaks a few:
+`sane_exit()` does not release everything a backend's libusb context owns, so
+an eventfd and a timerfd are stranded per USB-capable backend, and the count
+climbs until `socket()` fails with `EMFILE`. Nothing has to touch the scanner
+for this to happen — a reload is triggered by a network change, so a host where
+a Docker or libvirt bridge comes and goes can reach the limit on its own.
+
+Confirm it by watching the count across a few reloads:
+```
+  sudo ls /proc/$(pidof airsaned)/fd | wc -l
+```
+If it rises every time and never falls, this is what you are seeing.
+
+Setting `--persistent-sane-init=true` holds one SANE initialization for the
+lifetime of the server rather than running `sane_init()`/`sane_exit()` on every
+reload, which stops the leak. Do not enable it with a backend that needs
+`sane_exit()` between scans — see #149 — as those produce banded or discoloured
+scans without it. The option is off by default for that reason.
+
+The underlying bug is fixed in libsane's master branch but is not in any
+release yet — the newest is 1.4.0, from May 2025 — so distributions are still
+shipping it. Once your libsane carries commits 583b81ff and 4e3d363b, this
+option is no longer needed to avoid the leak.
+
+A smaller leak can remain, and it is not AirSane's: the obsolete `dc210`,
+`dc240`, `dc25` and `gphoto2` camera backends open serial ports while
+enumerating and never close them. Comment them out of `/etc/sane.d/dll.conf`
+unless you use them. A fix has been proposed upstream in
+[sane-backends!1138](https://gitlab.com/sane-project/backends/-/merge_requests/1138).

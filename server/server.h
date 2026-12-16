@@ -60,7 +60,8 @@ private:
   ScannerList mScanners;
   std::filebuf mLogfile;
   bool mAnnounce, mWebinterface, mResetoption, mDiscloseversion,
-    mLocalonly, mHotplug, mNetworkhotplug, mRandompaths, mCompatiblepath, mAnnouncesecure;
+    mLocalonly, mHotplug, mNetworkhotplug, mRandompaths, mCompatiblepath, mAnnouncesecure,
+    mPersistentSaneInit;
   std::string mOptionsfile, mAccessfile, mIgnorelist, mHostname, mBasePath;
   int mReloadDelay, mJobtimeout, mPurgeinterval;
   float mStartupTimeSeconds;
