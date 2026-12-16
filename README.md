@@ -401,6 +401,11 @@ reload, which stops the leak. Do not enable it with a backend that needs
 `sane_exit()` between scans — see #149 — as those produce banded or discoloured
 scans without it. The option is off by default for that reason.
 
+The underlying bug is fixed in libsane's master branch but is not in any
+release yet — the newest is 1.4.0, from May 2025 — so distributions are still
+shipping it. Once your libsane carries commits 583b81ff and 4e3d363b, this
+option is no longer needed to avoid the leak.
+
 A smaller leak can remain, and it is not AirSane's: the obsolete `dc210`,
 `dc240`, `dc25` and `gphoto2` camera backends open serial ports while
 enumerating and never close them. Comment them out of `/etc/sane.d/dll.conf`
