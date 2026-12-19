@@ -622,6 +622,10 @@ ScanJob::Private::openSession()
 
     // The order in which options are set matters for some backends.
     opt[SANE_NAME_SCAN_SOURCE] = mScanSource;
+    // Options like page-height may only be active for some
+    // sources (e.g. canon_dr ADF), so apply device options again here.
+    for (const auto& option : mDeviceOptions.sane_options)
+      opt[option.first] = option.second;
     opt[SANE_NAME_SCAN_MODE] = mColorMode;
     opt[SANE_NAME_BIT_DEPTH] = mBitDepth;
     bool ok = opt[SANE_NAME_SCAN_RESOLUTION].set_numeric_value(mRes_dpi);
