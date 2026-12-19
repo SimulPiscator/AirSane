@@ -175,6 +175,19 @@ discretizeResolutions(double min, double max, double step)
 
 } // namespace
 
+namespace {
+// Some backends (e.g. canon_dr) limit the ADF scan area to a
+// default page size (US Letter). Raise it to the maximum so A4/Legal fit.
+void maximizeAdfPageSize(sanecpp::option_set& opt)
+{
+  for (const char* name : { "page-width", "page-height" }) {
+    auto& o = opt[name];
+    if (!o.is_null() && o.is_active())
+      o.set_numeric_value(o.max());
+  }
+}
+}
+
 struct Scanner::Private
 {
   static std::set<Scanner::Private*> sInstances;
@@ -572,6 +585,7 @@ Scanner::Private::init2(const OptionsFile& optionsfile)
   }
   if (!adfSimplexName.empty()) {
     opt[SANE_NAME_SCAN_SOURCE].set_string_value(adfSimplexName);
+    maximizeAdfPageSize(opt);
     mpAdfSimplex = new Private::InputSource(this);
     err = mpAdfSimplex->init(opt);
     if (!err) {
@@ -586,6 +600,7 @@ Scanner::Private::init2(const OptionsFile& optionsfile)
   }
   if (!adfDuplexName.empty()) {
     opt[SANE_NAME_SCAN_SOURCE].set_string_value(adfDuplexName);
+    maximizeAdfPageSize(opt);
     mpAdfDuplex = new Private::InputSource(this);
     err = mpAdfDuplex->init(opt);
     if (!err) {
