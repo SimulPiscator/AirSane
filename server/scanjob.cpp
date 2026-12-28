@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "web/httpserver.h"
 #include "basic/workerthread.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cmath>
@@ -358,6 +359,18 @@ void
 ScanJob::Private::applyDeviceOptions(const OptionsFile::Options& options)
 {
   mDeviceOptions = options;
+  // Feeders that center the paper: eSCL clients place the scan region at
+  // the left edge, so move it to the middle of the feeder width.
+  if (options.adf_center && (mKind == adfSingle || mKind == adfConcat)) {
+    double maxWidth_px = mpScanner->maxWidthPx300dpi() * mRes_dpi / 300.0;
+    double room_px = maxWidth_px - mLeft_px - mWidth_px;
+    if (room_px > 0) {
+      double shift_px = (maxWidth_px - mWidth_px) / 2 - mLeft_px;
+      mLeft_px += std::max(0.0, std::min(shift_px, room_px));
+      std::clog << "adf-justification center: left edge at " << mLeft_px
+                << " px" << std::endl;
+    }
+  }
   mGammaTable.clear();
   if (!mColorScan) {
     std::clog << "using grayscale gamma of " << options.gray_gamma << std::endl;
