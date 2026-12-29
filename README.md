@@ -227,6 +227,11 @@ using weights as suited for sRGB data:
 `Y = 0.2126 * R + 0.7152 * G + 0.0722 * B`  
 This is useful for backends that do not allow true grayscale scanning or incorrectly return a single color component even if
 true gray is requested ([observed](https://gitlab.com/sane-project/backends/-/issues/308) with the SANE genesys backend).
+##### adf-justification
+A value of `left` (default) or `center`. Set it to `center` for a document feeder that centers the paper between its
+guides. eSCL clients (such as macOS Image Capture) put the scan region at the left edge, so a page narrower than the
+feeder shows a band of background on the left and loses the same width on the right. With `center`, AirSane moves
+the scan region of feeder scans to the middle of the feeder width. Flatbed scans do not change.
 ##### icon
 Name of a png file that should be used as the scanner's icon.
 This may be an absolute path, or a relative path.

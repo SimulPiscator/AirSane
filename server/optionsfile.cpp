@@ -103,6 +103,8 @@ OptionsFile::scannerOptions(const Scanner* pScanner) const
       processedOptions.color_gamma = ::atof(option.second.c_str());
     else if (option.first == "synthesize-gray")
       processedOptions.synthesize_gray = (option.second == "true" || option.second == "yes");
+    else if (option.first == "adf-justification")
+      processedOptions.adf_center = (option.second == "center");
     else
       processedOptions.sane_options.push_back(option);
   }

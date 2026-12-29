@@ -40,6 +40,7 @@ public:
     std::string icon, note;
     double gray_gamma = 1.0, color_gamma = 1.0;
     bool synthesize_gray = false;
+    bool adf_center = false;
     RawOptions sane_options;
   };
   Options scannerOptions(const Scanner*) const;
