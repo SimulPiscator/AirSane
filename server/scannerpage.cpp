@@ -20,6 +20,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "scanjob.h"
 #include "scanner.h"
 
+#include <algorithm>
+
 namespace {
 
 static const struct
@@ -37,6 +39,10 @@ static const struct
   { "US Legal", 2550, 4200 },
   { "Full", 0, 0 },
 };
+
+// Scanners may report a maximum slightly below the nominal paper size,
+// e.g. 3507 instead of 3508 for A4. Allow 1mm, and clamp when scanning.
+static const int paperTolerancePx300dpi = 12;
 
 std::string
 buildScanJobTicket(const Dictionary& dict)
@@ -92,6 +98,8 @@ ScannerPage::onRender()
           width = mScanner.maxWidthPx300dpi();
         if (height == 0)
           height = mScanner.maxHeightPx300dpi();
+        width = std::min<int>(width, mScanner.maxWidthPx300dpi());
+        height = std::min<int>(height, mScanner.maxHeightPx300dpi());
         scandict["Width"] = numtostr(width);
         scandict["Height"] = numtostr(height);
         break;
@@ -151,8 +159,8 @@ ScannerPage::onRender()
 
   std::vector<std::string> papers;
   for (auto& paper : paperSizes)
-    if (paper.widthPx300dpi <= mScanner.maxWidthPx300dpi() &&
-        paper.heightPx300dpi <= mScanner.maxHeightPx300dpi())
+    if (paper.widthPx300dpi <= mScanner.maxWidthPx300dpi() + paperTolerancePx300dpi &&
+        paper.heightPx300dpi <= mScanner.maxHeightPx300dpi() + paperTolerancePx300dpi)
       papers.push_back(paper.name);
   d.applyDefaultValue("PaperSize", papers.front());
 
